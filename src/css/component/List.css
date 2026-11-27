@@ -196,3 +196,18 @@
     text-align: center;
   }
 }
+
+/* Print / PDF export: show every school's details expanded, whatever the
+   on-screen toggle state. Screen view is untouched.
+   The text was invisible in the print preview with the web fonts, so print
+   with a system font and black text, which always renders. */
+@media print {
+  .app-list-content {
+    display: block !important;
+  }
+
+  .app-list-content * {
+    font-family: Arial, sans-serif !important;
+    color: #000 !important;
+  }
+}
