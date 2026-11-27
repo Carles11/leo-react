@@ -1,6 +1,6 @@
 # STATUS — where we are, where to pick up
 
-**Last updated:** 16 October 2026
+**Last updated:** 27 November 2026
 **This file is identical in both repos** (`api` and `leo-react`) — the work is cross-repo.
 **Read this first**, then `AGENTS.md`, then `docs/TASKS.md`.
 
@@ -20,7 +20,7 @@ production database.
 
 ## 2. Current state
 
-Both repos: all work merged and deployed. No open branches.
+Both repos: all work merged and deployed. No open branches. `leo-react` `master` and `development` are both at `d487000` (27 Nov 2026).
 
 | | api | leo-react |
 |---|---|---|
@@ -28,8 +28,8 @@ Both repos: all work merged and deployed. No open branches.
 | Deploys from | `master`, autodeploy **on** | `master`, autodeploy **on** |
 | Live URL | https://api.leo-leo-hessen.com | https://www.leo-leo-hessen.com |
 | Other domains | `goldfish-app-cjwxt.ondigitalocean.app` (App Platform fallback) | `leo-leo-hessen.com`, `leo-react.onrender.com` |
-| Node | pinned `22.x` (`.nvmrc` + `engines`) | **not yet pinned** (task S-6) |
-| CI | ✅ build on push to development/master | **none yet** (task S-6) |
+| Node | pinned `22.x` (`.nvmrc` + `engines`) | pinned `22.x` (`.nvmrc` + `engines`) |
+| CI | ✅ build on push to development/master | ✅ build on push/PR to development/master (`.github/workflows/ci.yml`); lint and tests deliberately excluded |
 
 **Databases (MongoDB Atlas, org `CriX`):**
 
@@ -54,6 +54,25 @@ hour later; `api` CNAME → `goldfish-app-cjwxt.ondigitalocean.app` confirmed re
 
 **This contradicts the docs**, which called the domain "auto-renewing". Either auto-renew was off or
 the payment failed — see "Pick up here".
+
+---
+
+## 2c. 27 Nov 2026 — registration closed, admin PDF fixed
+
+**Registration closed at 70 schools** (Celia's call, three days before the 30 Nov deadline).
+Runbook step 6, commit `7414868`: `FORM_INPUTS_DISABLED = true` in `Register.jsx` and the
+`FORM_WARNING` banner switched on. Its text now reads *"…PLAZO DE INSCRIPCIÓN PARA LA EDICIÓN 2027
+HA FINALIZADO."* (it still said 2026), and `FORM_CANCELLATION` stays commented out — see lesson 11.
+Verified on the live site. The close is **client-side only**: the API still accepts `POST /schools`.
+
+**The admin "Descargar .pdf / Imprimir" prints every school expanded again.** Freeze exception,
+authorised by Carles: admin UI, not content or security. Cause: `5cbd2e7` (9 Sep) removed the `show`
+class from the rows in `Item.jsx` so they start collapsed, and the print iframe inherited that, so
+the PDF listed names only (5 pages). Fix, commit `d487000`: an `@media print` block at the end of
+`List.css` (rows `display: block`, text Arial/black). The on-screen list is unchanged. Verified in the
+production admin: 18 pages, every field legible. See lesson 12.
+
+Both are on `master` and live (Render deployed `7414868`, then `d487000`).
 
 ---
 
@@ -113,29 +132,26 @@ would not have reached returning teachers at all.
 
 | Task | Agent | Note |
 |---|---|---|
+| **Staging DB unreachable** ⚠️ | you | `api-staging.hmmymgh.mongodb.net` does not resolve (`nslookup -type=SRV _mongodb._tcp.…` says *Non-existent domain*, on the local DNS and on 8.8.8.8), so `yarn dev:start` in `api` crashes. Cause not checked yet: look in Atlas → `api_development` for a paused or deleted `api-staging` cluster, and whether `MONGODB_DEV` still points at it. Until it is fixed there is no staging data to test the admin against. |
+| **Deadline copy** | you | Bases and the landing page still say *"fecha máxima de inscripción: 30 de noviembre de 2026"* (`CONCURSO_EDICION_FINAL_INSCRIPTION_DUE`). Ask Celia whether to leave it now that registration closed early. |
+| **Fix runbook step 6** | Claude | `docs/ANNUAL-CONTENT-UPDATE.md` step 6 says to switch to `FORM_CANCELLATION` when closing; that is the 2020 cancellation text. Make it say `FORM_WARNING`, and make step 3 check both strings. |
 | **Domain auto-renew** ⚠️ | you | Namecheap → Domain List → `leo-leo-hessen.com`: confirm **Auto-Renew is ON**, the payment card is valid past Oct 2027, and the account email is one you read. Put a calendar reminder for **1 Oct 2027** (two weeks before the 16 Oct expiry). Then fix the "auto-renewing" wording in `api/docs/DEPLOYMENT.md` → “Hostname” to state what was verified. |
-| **S-6** CI for `leo-react` | OpenCode | Same as A-10, plus: split the `test` script — it has `--watch`, so it can never terminate in CI. Pin Node `22.x` + `.nvmrc` there too. |
 | **A-11 / S-10** Sentry | OpenCode | Still zero visibility into runtime errors. Exact `beforeSend` PII scrubber is in the task. |
 | **A-19** `config/production.js` | OpenCode | Has never loaded — two undeclared Babel 6 requires throw and a `catch` swallows it. |
 | **A-13 / S-11** READMEs | OpenCode | Both still boilerplate. |
 | **Access review** | you | `txiverke` (the original developer) still has an Atlas database user on `api_development`. Check whether he also has one on `api_production`, and whether he should. |
 | **Check prod IP list** | you | `api_development` allows `0.0.0.0/0`. Look at `api_production` too — but **read only**: App Platform has no stable egress IP, so it may be a genuine constraint rather than an oversight. Document it either way. |
 
-Then if time allows before October: **Q-2** (`Lectura.jsx` data-driven year — the biggest reduction
-in annual manual work), **Q-1** (AdminList hardcoded year), **Q-3** (production console.logs),
-**Q-4** (registration toggle out of source).
+Everything else in the queue waits for the off-season (May 2027): the freeze (October → April/May) allows only content and security fixes. **Q-1** is half-done — `AdminList.jsx` now has `year: 2027` as a literal — but it still has to be rolled by hand each year.
 
 ---
 
-## 5. Next: the content update
+## 5. Next: the annual content update
 
-New texts, bases and dates arrive shortly. **Follow `leo-react/docs/ANNUAL-CONTENT-UPDATE.md`
-exactly** — it is ordered by dependency, and the MongoDB entry must exist before the frontend change.
-
-**Agent: Claude** (`/content-update <year>`). Six files plus MongoDB, and the main failure mode is
-silent: `Lectura.jsx` filters on a hardcoded year, so new texts simply do not appear.
-
-Run `yarn backup` before starting.
+The 2027 edition's content went live in September (`d923f91`); registration opened on 2 Sep and
+closed on 27 Nov (section 2c). The next run is **September 2027**: follow
+`leo-react/docs/ANNUAL-CONTENT-UPDATE.md`, read lesson 11 before the "close registration" step, and
+run `yarn backup` first.
 
 ---
 
@@ -175,6 +191,21 @@ Run `yarn backup` before starting.
     check the shared domain first (RDAP expiry date + whether invented subdomains resolve), and
     keep an independent calendar reminder two weeks before every expiry.
 
+11. **A runbook step is only as true as the strings it points at.** Step 6 says to switch to
+    `FORM_CANCELLATION` when registration closes. In `dictionary.js` that string is *"la edición de
+    este año 2020 ha sido cancelada"* (COVID), and `FORM_WARNING` still named edition 2026. Following
+    the step literally would have published a false cancellation notice. Read the text a toggle will
+    show before flipping it.
+12. **Print/PDF is a separate rendering context.** `react-to-print` renders the list in an iframe.
+    A row collapsed with `display: none` prints collapsed, and after expanding it the text was still
+    invisible in the print preview (web fonts with `font-display: block`); Arial in black fixed it.
+    Test in the real print preview with real data. A CSS-only fix can be proven before any deploy by
+    pasting it into the live page's console as a `<style>` element.
+13. **Local development depends on the staging cluster.** With the API down, `yarn start` still
+    serves the site, but the landing page throws CRA's red error overlay (`ImageGallery.getPhotos`
+    has no `catch`); press Esc. On 27 Nov the staging cluster's hostname no longer resolved at all
+    (see "Pick up here").
+
 ---
 
 ## 7. Known pre-existing bugs — logged, not fixed
@@ -191,6 +222,12 @@ Run `yarn backup` before starting.
 - `created` timestamps on old MongoDB documents show today's date — Mongoose applies the schema
   default at read time for documents that never stored the field. Cosmetic.
 
+- `ImageGallery.getPhotos` has no `.catch`: with the API unreachable, dev shows CRA's red overlay
+  (production: a silent unhandled rejection).
+- Closing registration is client-side only (`FORM_INPUTS_DISABLED`); the API has no flag and still
+  accepts `POST /schools`.
+- The comment above `FORM_INPUTS_DISABLED` in `Register.jsx` is inverted: `true` disables the form.
+
 ---
 
 ## 8. Season calendar — the rule that governs everything
@@ -201,4 +238,4 @@ Run `yarn backup` before starting.
 | **October → April/May** | 🔴 **FROZEN** — security fixes and content only |
 | **May → September 2027** | 🟢 off-season — Phase 2 (Vite, React 19) |
 
-Registration opens in October.
+Registration opened on 2 Sep 2026 and **closed on 27 Nov 2026** at 70 schools, three days before the 30 Nov deadline. The next opening is October 2027.
